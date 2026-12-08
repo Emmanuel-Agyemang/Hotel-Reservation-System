@@ -1,0 +1,32 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-01 Log In
+actor "User" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>auth : AuthenticationManager</u>" as auth
+
+user -> ui : login()
+activate ui
+ui -> auth : login(email, password)
+activate auth
+auth -> auth : passwordMatches(account, password)
+activate auth
+deactivate auth
+alt credentials are valid
+  auth --> ui : UserAccount
+  ui --> user : "Logged in as ROLE"
+else unknown email or wrong password
+  auth --> ui : ValidationException("Invalid credentials")
+  ui --> user : "Error: Invalid credentials"
+end
+deactivate auth
+deactivate ui
+@enduml

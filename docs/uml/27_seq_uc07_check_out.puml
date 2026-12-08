@@ -1,0 +1,76 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-07 Check Out Guest
+actor "Staff" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>reservations : ReservationManager</u>" as rm
+participant "<u>v : Validator</u>" as v
+participant "<u>res : Reservation</u>" as res
+participant "<u>room : Room</u>" as room
+participant "<u>store : FileDataStore</u>" as ds
+
+user -> ui : checkOutGuest()
+activate ui
+ui -> rm : getFinalBill(id, user)
+activate rm
+rm -> v : requireRole(store, user, STAFF)
+activate v
+v --> rm
+deactivate v
+rm -> rm : findReservation(id)
+activate rm
+deactivate rm
+alt guest is not checked in
+  rm --> ui : IllegalStateException
+  ui --> user : "Error: Guest not checked in"
+else checked in
+  rm -> res : calculateTotal()
+activate res
+res --> rm : total
+deactivate res
+  rm --> ui : total
+  deactivate rm
+  ui --> user : "Final bill: $...", "Confirm payment received?"
+  user -> ui : confirm(answer)
+  alt payment confirmed
+    ui -> rm : checkOut(id, user)
+    activate rm
+    rm -> v : requireRole(store, user, STAFF)
+activate v
+v --> rm
+deactivate v
+    rm -> rm : findReservation(id)
+activate rm
+deactivate rm
+    rm -> res : checkOut()
+activate res
+res --> rm
+deactivate res
+    rm -> room : setStatus(AVAILABLE)
+activate room
+room --> rm
+deactivate room
+rm -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> rm
+deactivate ds
+    rm --> ui
+    deactivate rm
+    ui --> user : "Check-out confirmed"
+  else payment not confirmed
+    ui --> user : "Guest remains checked in"
+  end
+end
+deactivate ui
+@enduml

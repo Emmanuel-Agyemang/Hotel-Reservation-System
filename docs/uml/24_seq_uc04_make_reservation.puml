@@ -1,0 +1,88 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-04 Make Reservation (extends UC-03)
+actor "Guest / Staff" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>guests : GuestManager</u>" as gm
+participant "<u>reservations : ReservationManager</u>" as rm
+participant "<u>v : Validator</u>" as v
+participant "<u>rooms : RoomManager</u>" as rooms
+participant "<u>store : FileDataStore</u>" as ds
+
+note over user, ui : continues after UC-03 has displayed the available rooms
+user -> ui : confirm("Make reservation"), number("Room number")
+activate ui
+alt room number is not among the search results
+  ui --> user : "Error: Select a room from results"
+else room is among the search results
+ui -> ui : chooseGuest()
+activate ui
+deactivate ui
+opt user is Staff
+  ui -> gm : searchGuests(query, user)
+activate gm
+gm --> ui : List<Guest>
+deactivate gm
+end
+ui -> gm : findGuest(guestId)
+activate gm
+gm --> ui : guest
+deactivate gm
+ui -> rm : quote(number, in, out, user)
+activate rm
+rm --> ui : total
+deactivate rm
+ui --> user : "Total $..."
+user -> ui : confirm("Confirm booking")
+alt user declines
+  ui --> user : "Booking abandoned"
+else user confirms
+ui -> rm : makeReservation(guest, number, in, out, user)
+activate rm
+rm -> v : requireRole(store, user, GUEST, STAFF)
+activate v
+v --> rm
+deactivate v
+rm -> v : validateDates(in, out)
+activate v
+v --> rm
+deactivate v
+rm -> rm : isRoomFree(number, in, out)
+activate rm
+deactivate rm
+alt room not free, guest unknown or booking for another guest
+  rm --> ui : RoomNotAvailableException / ValidationException
+  ui --> user : "Error: ..."
+else booking allowed
+  rm -> rooms : findRoom(number)
+activate rooms
+rooms --> rm : room
+deactivate rooms
+  rm -> rm : createWithUniqueId(guest, room, in, out)
+  activate rm
+  create "<u>res : Reservation</u>" as res
+  rm -> res : new(guest, room, in, out, rate)
+  deactivate rm
+rm -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> rm
+deactivate ds
+  rm --> ui : Reservation
+  ui --> user : "Reservation confirmed", showReservation()
+end
+deactivate rm
+end
+end
+deactivate ui
+@enduml

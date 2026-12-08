@@ -1,0 +1,107 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-09 Manage Guest Information
+actor "Staff" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>guests : GuestManager</u>" as gm
+participant "<u>v : Validator</u>" as v
+participant "<u>existing : Guest</u>" as existing
+participant "<u>store : FileDataStore</u>" as ds
+
+user -> ui : manageGuests()
+activate ui
+alt Search Guests
+  ui -> gm : searchGuests(query, user)
+  activate gm
+  gm -> v : requireRole(store, user, STAFF)
+activate v
+v --> gm
+deactivate v
+  gm --> ui : List<Guest>
+  deactivate gm
+  ui --> user : showGuest() for each match
+else Add Guest
+  ui -> ui : addGuest()
+activate ui
+deactivate ui
+  create "<u>g : Guest</u>" as g
+  ui -> g : new(guestId, name, email, phone)
+  ui -> gm : saveGuest(g, true, user)
+  activate gm
+  gm -> v : requireRole(store, user, STAFF)
+activate v
+v --> gm
+deactivate v
+  gm -> v : validateGuest(name, email, phone)
+activate v
+v --> gm
+deactivate v
+  alt invalid details or email already used
+    gm --> ui : ValidationException
+    ui --> user : "Error: ..."
+  else valid
+gm -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> gm
+deactivate ds
+    gm --> ui
+    ui --> user : "Guest saved"
+  end
+  deactivate gm
+else Edit Guest
+  ui -> ui : editGuest()
+activate ui
+deactivate ui
+  ui -> gm : findGuest(id)
+activate gm
+gm --> ui : existing guest
+deactivate gm
+  alt guest not found
+    ui --> user : "Error: Guest not found"
+  else guest exists
+  create "<u>updated : Guest</u>" as upd
+  ui -> upd : new(id, name, email, phone)
+  ui -> gm : saveGuest(updated, false, user)
+  activate gm
+  gm -> v : requireRole(store, user, STAFF)
+activate v
+v --> gm
+deactivate v
+  gm -> v : validateGuest(name, email, phone)
+activate v
+v --> gm
+deactivate v
+  alt invalid details or email already used
+    gm --> ui : ValidationException
+    ui --> user : "Error: ..."
+  else valid
+    gm -> existing : updateContact(name, email, phone)
+activate existing
+existing --> gm
+deactivate existing
+gm -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> gm
+deactivate ds
+    gm --> ui
+    ui --> user : "Guest updated"
+  end
+  deactivate gm
+  end
+end
+deactivate ui
+@enduml

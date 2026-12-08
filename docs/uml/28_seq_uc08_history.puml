@@ -1,0 +1,45 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-08 View Reservation History
+actor "Guest / Staff / Administrator" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>reservations : ReservationManager</u>" as rm
+participant "<u>v : Validator</u>" as v
+participant "<u>res : Reservation</u>" as res
+
+user -> ui : history()
+activate ui
+opt user is Staff or Administrator
+  ui --> user : prompts for guest ID, room number, from and to dates
+  user -> ui : filters
+end
+ui -> rm : getHistory(user, guestId, roomNumber, from, to)
+activate rm
+rm -> v : requireRole(store, user, GUEST, STAFF, ADMINISTRATOR)
+activate v
+v --> rm
+deactivate v
+alt role not allowed, or "to" is not after "from"
+  rm --> ui : ValidationException
+  ui --> user : "Error: ..."
+else valid
+  loop for each reservation
+    rm -> res : getGuest(), getRoom(), getCheckInDate(), getCheckOutDate()
+    activate res
+    res --> rm
+    deactivate res
+  end
+  rm --> ui : List<Reservation>
+  ui --> user : showReservation() for each, or "No reservations found"
+end
+deactivate rm
+deactivate ui
+@enduml

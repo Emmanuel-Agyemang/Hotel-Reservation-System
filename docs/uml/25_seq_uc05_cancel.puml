@@ -1,0 +1,67 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-05 Cancel Reservation
+actor "Guest / Staff / Administrator" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>reservations : ReservationManager</u>" as rm
+participant "<u>v : Validator</u>" as v
+participant "<u>res : Reservation</u>" as res
+participant "<u>store : FileDataStore</u>" as ds
+
+user -> ui : cancelReservation()
+activate ui
+ui -> rm : getReservation(id, user)
+activate rm
+rm -> v : requireRole(store, user, GUEST, STAFF, ADMINISTRATOR)
+activate v
+v --> rm
+deactivate v
+rm -> rm : findReservation(id)
+activate rm
+deactivate rm
+alt not found, or a guest asks for another guest's reservation
+  rm --> ui : ReservationNotFoundException / ValidationException
+  ui --> user : "Error: ..."
+else found
+  rm --> ui : Reservation
+  deactivate rm
+  ui --> user : showReservation(), "Confirm cancellation?"
+  user -> ui : confirm("y")
+  opt user confirms
+  ui -> rm : cancelReservation(id, user)
+  activate rm
+  rm -> rm : getReservation(id, user)
+activate rm
+deactivate rm
+  rm -> res : cancel()
+  activate res
+  alt status is CONFIRMED
+    res --> rm : status = CANCELLED
+    deactivate res
+    rm -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> rm
+deactivate ds
+    rm --> ui
+    ui --> user : "Cancellation confirmed"
+  else status is not CONFIRMED
+    res --> rm : IllegalStateException
+    rm --> ui : IllegalStateException
+    ui --> user : "Error: Invalid reservation status"
+  end
+  deactivate rm
+  end
+end
+deactivate ui
+@enduml

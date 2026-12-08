@@ -1,0 +1,48 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-03 Search Available Rooms
+actor "Guest / Staff" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>reservations : ReservationManager</u>" as rm
+participant "<u>v : Validator</u>" as v
+participant "<u>rooms : RoomManager</u>" as rooms
+
+user -> ui : searchRooms()
+activate ui
+ui -> rm : searchAvailable(in, out, type, maxPrice, user)
+activate rm
+rm -> v : requireRole(store, user, GUEST, STAFF)
+activate v
+v --> rm
+deactivate v
+rm -> v : validateDates(in, out)
+activate v
+v --> rm
+deactivate v
+alt role, dates or maximum price invalid
+  rm --> ui : ValidationException
+  ui --> user : "Error: ..."
+else valid
+  rm -> rooms : getAllRooms()
+activate rooms
+rooms --> rm : List<Room>
+deactivate rooms
+  loop for each room matching type and maximum price
+    rm -> rm : isRoomFree(number, in, out)
+activate rm
+deactivate rm
+  end
+  rm --> ui : List<Room>
+  ui --> user : showRoom() for each room, or "No rooms available"
+end
+deactivate rm
+deactivate ui
+@enduml

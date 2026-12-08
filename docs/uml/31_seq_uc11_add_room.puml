@@ -1,0 +1,49 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-11 Add Room
+actor "Administrator" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>rooms : RoomManager</u>" as rooms
+participant "<u>v : Validator</u>" as v
+participant "<u>store : FileDataStore</u>" as ds
+
+user -> ui : manageRooms()
+activate ui
+ui --> user : room list and menu; user chooses Add Room and enters number, type, price, capacity
+create "<u>room : Room</u>" as room
+ui -> room : new(number, type, price, capacity)
+ui -> rooms : addRoom(room, user)
+activate rooms
+rooms -> v : requireRole(store, user, ADMINISTRATOR)
+activate v
+v --> rooms
+deactivate v
+rooms -> v : validateRoom(room)
+activate v
+v --> rooms
+deactivate v
+alt role, details or room number invalid
+  rooms --> ui : ValidationException
+  ui --> user : "Error: ..."
+else valid and number unused
+rooms -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> rooms
+deactivate ds
+  rooms --> ui
+  ui --> user : "Room added"
+end
+deactivate rooms
+deactivate ui
+@enduml

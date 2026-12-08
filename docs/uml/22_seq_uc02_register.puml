@@ -1,0 +1,49 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-02 Register Account
+actor "Guest" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>auth : AuthenticationManager</u>" as auth
+participant "<u>v : Validator</u>" as v
+participant "<u>store : FileDataStore</u>" as ds
+
+user -> ui : register()
+activate ui
+ui -> auth : register(name, email, phone, password)
+activate auth
+auth -> v : validateGuest(name, email, phone)
+activate v
+v --> auth
+deactivate v
+auth -> auth : validateNewAccount(email, password)
+activate auth
+deactivate auth
+alt invalid details, duplicate email or password too short
+  auth --> ui : ValidationException
+  ui --> user : "Error: ..."
+else valid
+  create "<u>g : Guest</u>" as g
+  auth -> g : new(guestId, name, email, phone)
+  create "<u>account : UserAccount</u>" as acct
+  auth -> acct : new(email, passwordHash, GUEST, guestId)
+auth -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> auth
+deactivate ds
+  auth --> ui
+  ui --> user : "Account created"
+end
+deactivate auth
+deactivate ui
+@enduml

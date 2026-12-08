@@ -1,0 +1,67 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-06 Check In Guest
+actor "Staff" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>reservations : ReservationManager</u>" as rm
+participant "<u>v : Validator</u>" as v
+participant "<u>res : Reservation</u>" as res
+participant "<u>room : Room</u>" as room
+participant "<u>store : FileDataStore</u>" as ds
+
+user -> ui : checkInGuest()
+activate ui
+ui -> rm : getReservation(id, user)
+activate rm
+rm --> ui : Reservation
+deactivate rm
+ui --> user : showReservation(), "Confirm check-in?"
+user -> ui : confirm("y")
+opt user confirms
+ui -> rm : checkIn(id, user)
+activate rm
+rm -> v : requireRole(store, user, STAFF)
+activate v
+v --> rm
+deactivate v
+rm -> rm : findReservation(id)
+activate rm
+deactivate rm
+rm -> res : canCheckIn(today)
+activate res
+res --> rm : eligible
+deactivate res
+alt not CONFIRMED, not arrival day, or room not available
+  rm --> ui : ValidationException
+  ui --> user : "Error: Reservation or room is not eligible for check-in"
+else eligible
+  rm -> res : checkIn()
+activate res
+res --> rm
+deactivate res
+  rm -> room : setStatus(OCCUPIED)
+activate room
+room --> rm
+deactivate room
+rm -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> rm
+deactivate ds
+  rm --> ui
+  ui --> user : "Check-in confirmed"
+end
+deactivate rm
+end
+deactivate ui
+@enduml

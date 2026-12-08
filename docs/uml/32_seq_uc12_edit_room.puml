@@ -1,0 +1,57 @@
+@startuml
+skinparam style strictuml
+skinparam shadowing false
+skinparam dpi 130
+skinparam defaultFontName Times New Roman
+skinparam ParticipantBackgroundColor White
+skinparam ActorBackgroundColor White
+skinparam SequenceGroupBackgroundColor White
+skinparam sequenceMessageAlign left
+hide footbox
+title UC-12 Edit Room
+actor "Administrator" as user
+participant "<u>ui : MenuUI</u>" as ui
+participant "<u>rooms : RoomManager</u>" as rooms
+participant "<u>v : Validator</u>" as v
+participant "<u>room : Room</u>" as room
+participant "<u>store : FileDataStore</u>" as ds
+
+user -> ui : manageRooms()
+activate ui
+ui --> user : user chooses Edit Room and enters number, type, price, capacity
+create "<u>edited : Room</u>" as edited
+ui -> edited : new(number, type, price, capacity)
+ui -> rooms : editRoom(edited, user)
+activate rooms
+rooms -> v : requireRole(store, user, ADMINISTRATOR)
+activate v
+v --> rooms
+deactivate v
+rooms -> v : validateRoom(edited)
+activate v
+v --> rooms
+deactivate v
+rooms -> rooms : requireRoom(number)
+activate rooms
+deactivate rooms
+alt role invalid, details invalid or room not found
+  rooms --> ui : ValidationException
+  ui --> user : "Error: ..."
+else valid
+  rooms -> room : updateDetails(type, price, capacity)
+activate room
+room --> rooms
+deactivate room
+rooms -> ds : saveOrUndo(undo)
+activate ds
+ds -> ds : saveAll()
+activate ds
+deactivate ds
+ds --> rooms
+deactivate ds
+  rooms --> ui
+  ui --> user : "Room updated"
+end
+deactivate rooms
+deactivate ui
+@enduml
