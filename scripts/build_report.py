@@ -329,7 +329,7 @@ def build(pages, toc=None):
     para("This chapter presents the sequence diagrams (Section 2.1), the class diagrams (Section 2.2) and the object-oriented principles and design patterns behind the design (Sections 2.3 to 2.5).")
     H(2, "2.1  Sequence diagrams")
     para("A sequence diagram shows how the system carries out one use case. Each of the following pages shows one use case. Every message in a diagram is a method of the "
-         "receiving class in the implementation; a script verifies this automatically for all 119 messages in the 13 diagrams. UC-10 is abstract and has no diagram of its own; "
+         "receiving class in the implementation; a script verifies this automatically for all 126 messages in the 13 diagrams. UC-10 is abstract and has no diagram of its own; "
          "UC-11 to UC-14 show how it is carried out.")
     para("Three conventions appear in many diagrams. Role checks call Validator.requireRole. Every change to the data is written through DataStore.saveOrUndo, which undoes the "
          "change in memory if saving fails. Alternative outcomes are drawn as labeled alt frames, and repeated steps as loop frames.")
@@ -377,11 +377,11 @@ def build(pages, toc=None):
     picture("11_class_services.png", 9.4, 5.75, "The four managers and the DataStore")
     section(False)
     H(3, "2.2.3  User interface")
-    para("MenuUI reads the user's entries and prints results, and it delegates the business logic to the four managers. It keeps the account of the logged-in user, builds the Guest and Room objects from the entries, and asks IdGenerator for the ID of a new guest.", size=10.5, after=4)
+    para("MenuUI reads the user's entries and prints results, and it delegates the business logic to the four managers. It keeps the account of the logged-in user, shows the guest, staff or administrator menu for that role, builds the Guest and Room objects from the entries, and asks IdGenerator for the ID of a new guest.", size=10.5, after=4)
     picture("13_class_ui.png", 6.4, 7.7, "The user interface class")
     section(True)
     H(3, "2.2.4  Storage, utilities, exceptions and Main")
-    para("FileDataStore implements the DataStore interface. Validator holds the input rules and the role check, IdGenerator creates readable identifiers, and three exception classes report errors the user can fix. Main creates the FileDataStore, the four managers and MenuUI, and gives the managers the shared FileDataStore. IdGenerator is called by Reservation, AuthenticationManager and MenuUI. FileDataStore writes and reads its contents through Snapshot, a private nested record.", size=10.5, after=4)
+    para("FileDataStore implements the DataStore interface. Validator holds the input rules and the role check, IdGenerator creates readable identifiers, and three exception classes report errors the user can fix. Main creates the FileDataStore, the four managers and MenuUI, gives the managers the shared FileDataStore, and runs the first-start account setup (setupAccount) before the menus open. IdGenerator is called by Reservation, AuthenticationManager and MenuUI. FileDataStore writes and reads its contents through Snapshot, a private nested record.", size=10.5, after=4)
     picture("12_class_support.png", 9.5, 5.8, "Storage, utilities, exceptions and Main")
 
 
@@ -445,8 +445,7 @@ def build(pages, toc=None):
              ("Limited protection. ", "A Singleton protects only within one running program. It does not stop a second copy of the program from opening the same file, which remains a documented limitation (Section 4.3).")])
     para("The cost of the chosen approach is that nothing in the language prevents a developer from calling new FileDataStore a second time. This is controlled by convention: "
          "in program code only Main does it, and the other two calls are in tests, where separate stores are wanted on purpose. Validator and IdGenerator hold no shared state, "
-         "so they do not need to be Singletons either. A Singleton would be a reasonable choice for a truly process-wide resource such as a logger or a configuration object, "
-         "but the system has none.")
+         "so they do not need to be Singletons either.")
     para("Verdict. The requirement behind Singleton, one shared data store, is met. The pattern itself is deliberately not used, because dependency injection meets the "
          "requirement while keeping the design testable.", bold=True)
 
@@ -490,8 +489,8 @@ def build(pages, toc=None):
         ["ManagerTest", "Registration, login, permissions, booking, cancel, check-in, check-out, history, room management", "passed"],
         ["BookingRulesTest", "Active-reservation rule, overdue guests blocking a room, who may book, search filters, history filters", "23 checks passed"],
         ["IdGeneratorTest", "ID format and uniqueness", "passed"],
-        ["cli_smoke_test.py", "The real menus end to end: first-run setup, room creation, registration, wrong password, bad date, search, booking, check-in, refused cancel, check-out, history, restart", "16 checks passed"],
-        ["check_diagram_consistency.py", "Every message in the sequence diagrams is a method of the class that receives it", "119 messages matched"]], [2.0, 3.4, 1.0], 8.5, bold_first=True)
+        ["cli_smoke_test.py", "The real menus end to end: first-run setup and room creation; guest registration and booking; check-in, billing and check-out; history and persistence after a restart", "4 scenarios passed"],
+        ["check_diagram_consistency.py", "Every message in the sequence diagrams is a method of the class that receives it", "126 messages matched"]], [2.0, 3.4, 1.0], 8.5, bold_first=True)
 
     # ------------------------------------------------------------ 7 run
     H(2, "3.6  Building and running")
@@ -513,7 +512,7 @@ def build(pages, toc=None):
     para("The following limits are known and would be the first things to address in a later version.", keep=True)
     bullets(["Data uses Java serialization, so only files written by this program should be opened.",
              "Only one instance of the program should run at a time, because there is no file locking.",
-             "Payment is confirmed manually by staff; no payment is processed.",
+             "No payment is processed; staff only confirm the check-out after seeing the final bill.",
                           "Staff and administrator accounts can be created only during first start-up.",
              "The Staff class is not used yet, because staff members are accounts with the STAFF role, and MenuUI builds the Guest and Room objects itself; the managers could take this over.",
              "The interface is command-line only; because the managers do not depend on it, a graphical front end or a database-backed DataStore could be added without changing the business logic."])

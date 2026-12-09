@@ -41,7 +41,7 @@ activate rm
 deactivate rm
   end
   rm --> ui : List<Room>
-  ui --> user : showRoom() for each room, or "No rooms available"
+  ui --> user : "Room n | type | $price/night | Capacity" for each room, or "No available rooms found."
 end
 deactivate rm
 deactivate ui

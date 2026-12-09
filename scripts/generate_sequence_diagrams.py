@@ -31,6 +31,7 @@ V = part("v", "v : Validator")
 DS = part("ds", "store : FileDataStore")
 RES = part("res", "res : Reservation")
 ROOM = part("room", "room : Room")
+IDG = part("ids", "ids : IdGenerator")
 
 def call(a, b, msg, ret=None):
     s = f"{a} -> {b} : {msg}\nactivate {b}\n"
@@ -58,7 +59,7 @@ ui -> auth : login(email, password)
 activate auth
 {self_call("auth", "passwordMatches(account, password)")}alt credentials are valid
   auth --> ui : UserAccount
-  ui --> user : "Logged in as ROLE"
+  ui --> user : "Login successful", "Role: ROLE"
 else unknown email or wrong password
   auth --> ui : ValidationException("Invalid credentials")
   ui --> user : "Error: Invalid credentials"
@@ -68,7 +69,7 @@ deactivate ui
 """)
 
 diagram("22_seq_uc02_register", "UC-02 Register Account", "Guest", [UI, AUTH, V, DS], f"""
-user -> ui : register()
+user -> ui : registerGuest()
 activate ui
 ui -> auth : register(name, email, phone, password)
 activate auth
@@ -81,7 +82,7 @@ else valid
   create "<u>account : UserAccount</u>" as acct
   auth -> acct : new(email, passwordHash, GUEST, guestId)
 {save("auth")}  auth --> ui
-  ui --> user : "Account created"
+  ui --> user : "Registration successful. You may now log in."
 end
 deactivate auth
 deactivate ui
@@ -101,44 +102,52 @@ else valid
     {self_call("rm", "isRoomFree(number, in, out)").strip()}
   end
   rm --> ui : List<Room>
-  ui --> user : showRoom() for each room, or "No rooms available"
+  ui --> user : "Room n | type | $price/night | Capacity" for each room, or "No available rooms found."
 end
 deactivate rm
 deactivate ui
 """)
 
 diagram("24_seq_uc04_make_reservation", "UC-04 Make Reservation (extends UC-03)", "Guest / Staff", [UI, GM, RM, V, ROOMS, DS], f"""
-note over user, ui : continues after UC-03 has displayed the available rooms
-user -> ui : confirm("Make reservation"), number("Room number")
+note over user, ui : continues inside searchRooms() after UC-03 has listed the available rooms
 activate ui
+ui --> user : "Make a reservation? (y/n)"
+user -> ui : "y"
+{self_call("ui", "makeReservation(available, in, out)")}ui --> user : "Enter room number"
+user -> ui : "room number"
 alt room number is not among the search results
-  ui --> user : "Error: Select a room from results"
+  ui --> user : "Please select an available room."
 else room is among the search results
-{self_call("ui", "chooseGuest()")}opt user is Staff
-  {call("ui", "gm", "searchGuests(query, user)", "List<Guest>").strip()}
-end
-{call("ui", "gm", "findGuest(guestId)", "guest")}{call("ui", "rm", "quote(number, in, out, user)", "total")}ui --> user : "Total $..."
-user -> ui : confirm("Confirm booking")
-alt user declines
-  ui --> user : "Booking abandoned"
-else user confirms
-ui -> rm : makeReservation(guest, number, in, out, user)
-activate rm
-{req("rm", "GUEST, STAFF")}{call("rm", "v", "validateDates(in, out)")}{self_call("rm", "isRoomFree(number, in, out)")}alt room not free, guest unknown or booking for another guest
-  rm --> ui : RoomNotAvailableException / ValidationException
-  ui --> user : "Error: ..."
-else booking allowed
-  {call("rm", "rooms", "findRoom(number)", "room").strip()}
-  rm -> rm : createWithUniqueId(guest, room, in, out)
-  activate rm
-  create "<u>res : Reservation</u>" as res
-  rm -> res : new(guest, room, in, out, rate)
-  deactivate rm
-{save("rm")}  rm --> ui : Reservation
-  ui --> user : "Reservation confirmed", showReservation()
-end
-deactivate rm
-end
+  opt user is Staff
+    ui --> user : "Enter guest ID"
+    user -> ui : "guest ID"
+  end
+{call("ui", "gm", "findGuest(guestId)", "guest")}alt guest is null
+    ui --> user : "Guest not found."
+  else guest found
+{call("ui", "rm", "quote(number, in, out, user)", "total")}    ui --> user : "Total reservation cost: $...", "Confirm reservation? (y/n)"
+    user -> ui : "y or n"
+    alt user declines
+      ui --> user : "Reservation not created."
+    else user confirms
+      ui -> rm : makeReservation(guest, number, in, out, user)
+      activate rm
+{req("rm", "GUEST, STAFF")}{call("rm", "v", "validateDates(in, out)")}{self_call("rm", "isRoomFree(number, in, out)")}      alt room not free, guest unknown or booking for another guest
+        rm --> ui : RoomNotAvailableException / ValidationException
+        ui --> user : "Error: ..."
+      else booking allowed
+        {call("rm", "rooms", "findRoom(number)", "room").strip()}
+        rm -> rm : createWithUniqueId(guest, room, in, out)
+        activate rm
+        create "<u>res : Reservation</u>" as res
+        rm -> res : new(guest, room, in, out, rate)
+        deactivate rm
+{save("rm")}        rm --> ui : Reservation
+        ui --> user : "Reservation successful.", "Reservation ID: ..."
+      end
+      deactivate rm
+    end
+  end
 end
 deactivate ui
 """)
@@ -154,8 +163,8 @@ activate rm
 else found
   rm --> ui : Reservation
   deactivate rm
-  ui --> user : showReservation(), "Confirm cancellation?"
-  user -> ui : confirm("y")
+  ui --> user : "Room: n", "Status: s", "Confirm cancellation? (y/n)"
+  user -> ui : "y or n"
   opt user confirms
   ui -> rm : cancelReservation(id, user)
   activate rm
@@ -167,7 +176,7 @@ else found
     deactivate res
     {save("rm").strip()}
     rm --> ui
-    ui --> user : "Cancellation confirmed"
+    ui --> user : "Reservation cancelled successfully."
   else status is not CONFIRMED
     res --> rm : IllegalStateException
     rm --> ui : IllegalStateException
@@ -182,8 +191,8 @@ deactivate ui
 diagram("26_seq_uc06_check_in", "UC-06 Check In Guest", "Staff", [UI, RM, V, RES, ROOM, DS], f"""
 user -> ui : checkInGuest()
 activate ui
-{call("ui", "rm", "getReservation(id, user)", "Reservation")}ui --> user : showReservation(), "Confirm check-in?"
-user -> ui : confirm("y")
+{call("ui", "rm", "getReservation(id, user)", "Reservation")}{self_call("ui", "displayReservation(reservation)")}ui --> user : "Confirm check-in? (y/n)"
+user -> ui : "y or n"
 opt user confirms
 ui -> rm : checkIn(id, user)
 activate rm
@@ -194,7 +203,7 @@ else eligible
   {call("rm", "res", "checkIn()").strip()}
   {call("rm", "room", "setStatus(OCCUPIED)").strip()}
 {save("rm")}  rm --> ui
-  ui --> user : "Check-in confirmed"
+  ui --> user : "Guest checked in successfully."
 end
 deactivate rm
 end
@@ -204,7 +213,7 @@ deactivate ui
 diagram("27_seq_uc07_check_out", "UC-07 Check Out Guest", "Staff", [UI, RM, V, RES, ROOM, DS], f"""
 user -> ui : checkOutGuest()
 activate ui
-ui -> rm : getFinalBill(id, user)
+{call("ui", "rm", "getReservation(id, user)", "Reservation")}{self_call("ui", "displayReservation(reservation)")}ui -> rm : getFinalBill(id, user)
 activate rm
 {req("rm", "STAFF")}{self_call("rm", "findReservation(id)")}alt guest is not checked in
   rm --> ui : IllegalStateException
@@ -213,9 +222,9 @@ else checked in
   {call("rm", "res", "calculateTotal()", "total").strip()}
   rm --> ui : total
   deactivate rm
-  ui --> user : "Final bill: $...", "Confirm payment received?"
-  user -> ui : confirm(answer)
-  alt payment confirmed
+  ui --> user : "Final bill: $...", "Confirm check-out? (y/n)"
+  user -> ui : "y or n"
+  alt user confirms
     ui -> rm : checkOut(id, user)
     activate rm
     {req("rm", "STAFF").strip()}
@@ -224,9 +233,9 @@ else checked in
     {call("rm", "room", "setStatus(AVAILABLE)").strip()}
 {save("rm")}    rm --> ui
     deactivate rm
-    ui --> user : "Check-out confirmed"
-  else payment not confirmed
-    ui --> user : "Guest remains checked in"
+    ui --> user : "Guest checked out successfully."
+  else user declines
+    ui --> user : "Check-out aborted."
   end
 end
 deactivate ui
@@ -252,24 +261,32 @@ else valid
     deactivate res
   end
   rm --> ui : List<Reservation>
-  ui --> user : showReservation() for each, or "No reservations found"
+  loop for each reservation
+    {self_call("ui", "displayReservation(reservation)").strip()}
+  end
+  ui --> user : "No reservations found." when the list is empty
 end
 deactivate rm
 deactivate ui
 """)
 
-diagram("29_seq_uc09_guest_information", "UC-09 Manage Guest Information", "Staff", [UI, GM, V, part("existing", "existing : Guest"), DS], f"""
+diagram("29_seq_uc09_guest_information", "UC-09 Manage Guest Information", "Staff", [UI, GM, V, IDG, part("existing", "existing : Guest"), DS], f"""
 user -> ui : manageGuests()
 activate ui
 alt Search Guests
+  {self_call("ui", "searchGuests()").strip()}
   ui -> gm : searchGuests(query, user)
   activate gm
   {req("gm", "STAFF").strip()}
   gm --> ui : List<Guest>
   deactivate gm
-  ui --> user : showGuest() for each match
+  loop for each guest found
+    {self_call("ui", "displayGuest(guest)").strip()}
+  end
 else Add Guest
   {self_call("ui", "addGuest()").strip()}
+  {call("ui", "ids", "newId(\"G\")", "guestId").strip()}
+  {call("ui", "gm", "findGuest(guestId)", "null if the ID is unused").strip()}
   create "<u>g : Guest</u>" as g
   ui -> g : new(guestId, name, email, phone)
   ui -> gm : saveGuest(g, true, user)
@@ -281,15 +298,16 @@ else Add Guest
     ui --> user : "Error: ..."
   else valid
 {save("gm")}    gm --> ui
-    ui --> user : "Guest saved"
+    ui --> user : "Guest added successfully.", "Guest ID: ..."
   end
   deactivate gm
 else Edit Guest
   {self_call("ui", "editGuest()").strip()}
   {call("ui", "gm", "findGuest(id)", "existing guest").strip()}
   alt guest not found
-    ui --> user : "Error: Guest not found"
+    ui --> user : "Guest not found."
   else guest exists
+  {self_call("ui", "displayGuest(existing)").strip()}
   create "<u>updated : Guest</u>" as upd
   ui -> upd : new(id, name, email, phone)
   ui -> gm : saveGuest(updated, false, user)
@@ -302,7 +320,7 @@ else Edit Guest
   else valid
     {call("gm", "existing", "updateContact(name, email, phone)").strip()}
 {save("gm")}    gm --> ui
-    ui --> user : "Guest updated"
+    ui --> user : "Guest updated successfully."
   end
   deactivate gm
   end
@@ -313,7 +331,9 @@ deactivate ui
 diagram("31_seq_uc11_add_room", "UC-11 Add Room", "Administrator", [UI, ROOMS, V, DS], f"""
 user -> ui : manageRooms()
 activate ui
-ui --> user : room list and menu; user chooses Add Room and enters number, type, price, capacity
+ui --> user : "Room Management" menu
+user -> ui : "2" (Add Room)
+{self_call("ui", "addRoom()")}ui --> user : prompts for number, type, price and capacity
 create "<u>room : Room</u>" as room
 ui -> room : new(number, type, price, capacity)
 alt number, price or capacity invalid
@@ -327,7 +347,7 @@ else room object created
     ui --> user : "Error: ..."
   else valid and number unused
 {save("rooms")}    rooms --> ui
-    ui --> user : "Room added"
+    ui --> user : "Room added successfully."
   end
   deactivate rooms
 end
@@ -337,7 +357,14 @@ deactivate ui
 diagram("32_seq_uc12_edit_room", "UC-12 Edit Room", "Administrator", [UI, ROOMS, V, part("room", "room : Room"), DS], f"""
 user -> ui : manageRooms()
 activate ui
-ui --> user : user chooses Edit Room and enters number, type, price, capacity
+ui --> user : "Room Management" menu
+user -> ui : "3" (Edit Room)
+{self_call("ui", "editRoom()")}ui --> user : prompts for the room number
+{call("ui", "rooms", "findRoom(number)", "existing room or null").strip()}
+alt room is null or retired
+  ui --> user : "Room not found."
+else room exists
+{self_call("ui", "displayRoom(existing)")}ui --> user : prompts for new type, price and capacity (blank keeps the old value)
 create "<u>edited : Room</u>" as edited
 ui -> edited : new(number, type, price, capacity)
 alt number, price or capacity invalid
@@ -352,9 +379,10 @@ else room object created
   else valid
     {call("rooms", "room", "updateDetails(type, price, capacity)").strip()}
 {save("rooms")}    rooms --> ui
-    ui --> user : "Room updated"
+    ui --> user : "Room updated successfully."
   end
   deactivate rooms
+end
 end
 deactivate ui
 """)
@@ -362,8 +390,10 @@ deactivate ui
 diagram("33_seq_uc13_remove_room", "UC-13 Remove Room", "Administrator", [UI, ROOMS, V, part("room", "room : Room"), DS], f"""
 user -> ui : manageRooms()
 activate ui
-ui --> user : user chooses Remove Room, enters number, "Confirm removal?"
-user -> ui : confirm("y")
+ui --> user : "Room Management" menu
+user -> ui : "4" (Remove Room)
+{self_call("ui", "removeRoom()")}ui --> user : prompts for the room number, "Confirm removal? (y/n)"
+user -> ui : "y or n"
 opt user confirms
 ui -> rooms : removeRoom(number, user)
 activate rooms
@@ -373,7 +403,7 @@ activate rooms
 else free to retire
   {call("rooms", "room", "retire()").strip()}
 {save("rooms")}  rooms --> ui
-  ui --> user : "Room retired"
+  ui --> user : "Room removed successfully."
 end
 deactivate rooms
 end
@@ -383,7 +413,9 @@ deactivate ui
 diagram("34_seq_uc14_change_room_status", "UC-14 Change Room Status", "Administrator", [UI, ROOMS, V, part("room", "room : Room"), DS], f"""
 user -> ui : manageRooms()
 activate ui
-ui --> user : user chooses Change Room Status, enters number and AVAILABLE or MAINTENANCE
+ui --> user : "Room Management" menu
+user -> ui : "5" (Change Room Status)
+{self_call("ui", "changeRoomStatus()")}ui --> user : prompts for the room number and the new status (AVAILABLE or MAINTENANCE)
 ui -> rooms : setRoomStatus(number, status, user)
 activate rooms
 {req("rooms", "ADMINISTRATOR")}{self_call("rooms", "requireRoom(number)")}opt status is MAINTENANCE
@@ -395,7 +427,7 @@ alt status OCCUPIED, room occupied, or maintenance with active bookings
 else allowed
   {call("rooms", "room", "setStatus(status)").strip()}
 {save("rooms")}  rooms --> ui
-  ui --> user : "Status updated"
+  ui --> user : "Room status updated successfully."
 end
 deactivate rooms
 deactivate ui

@@ -17,36 +17,40 @@ participant "<u>v : Validator</u>" as v
 participant "<u>rooms : RoomManager</u>" as rooms
 participant "<u>store : FileDataStore</u>" as ds
 
-note over user, ui : continues after UC-03 has displayed the available rooms
-user -> ui : confirm("Make reservation"), number("Room number")
+note over user, ui : continues inside searchRooms() after UC-03 has listed the available rooms
 activate ui
-alt room number is not among the search results
-  ui --> user : "Error: Select a room from results"
-else room is among the search results
-ui -> ui : chooseGuest()
+ui --> user : "Make a reservation? (y/n)"
+user -> ui : "y"
+ui -> ui : makeReservation(available, in, out)
 activate ui
 deactivate ui
-opt user is Staff
-  ui -> gm : searchGuests(query, user)
-activate gm
-gm --> ui : List<Guest>
-deactivate gm
-end
+ui --> user : "Enter room number"
+user -> ui : "room number"
+alt room number is not among the search results
+  ui --> user : "Please select an available room."
+else room is among the search results
+  opt user is Staff
+    ui --> user : "Enter guest ID"
+    user -> ui : "guest ID"
+  end
 ui -> gm : findGuest(guestId)
 activate gm
 gm --> ui : guest
 deactivate gm
+alt guest is null
+    ui --> user : "Guest not found."
+  else guest found
 ui -> rm : quote(number, in, out, user)
 activate rm
 rm --> ui : total
 deactivate rm
-ui --> user : "Total $..."
-user -> ui : confirm("Confirm booking")
-alt user declines
-  ui --> user : "Booking abandoned"
-else user confirms
-ui -> rm : makeReservation(guest, number, in, out, user)
-activate rm
+    ui --> user : "Total reservation cost: $...", "Confirm reservation? (y/n)"
+    user -> ui : "y or n"
+    alt user declines
+      ui --> user : "Reservation not created."
+    else user confirms
+      ui -> rm : makeReservation(guest, number, in, out, user)
+      activate rm
 rm -> v : requireRole(store, user, GUEST, STAFF)
 activate v
 v --> rm
@@ -58,19 +62,19 @@ deactivate v
 rm -> rm : isRoomFree(number, in, out)
 activate rm
 deactivate rm
-alt room not free, guest unknown or booking for another guest
-  rm --> ui : RoomNotAvailableException / ValidationException
-  ui --> user : "Error: ..."
-else booking allowed
-  rm -> rooms : findRoom(number)
+      alt room not free, guest unknown or booking for another guest
+        rm --> ui : RoomNotAvailableException / ValidationException
+        ui --> user : "Error: ..."
+      else booking allowed
+        rm -> rooms : findRoom(number)
 activate rooms
 rooms --> rm : room
 deactivate rooms
-  rm -> rm : createWithUniqueId(guest, room, in, out)
-  activate rm
-  create "<u>res : Reservation</u>" as res
-  rm -> res : new(guest, room, in, out, rate)
-  deactivate rm
+        rm -> rm : createWithUniqueId(guest, room, in, out)
+        activate rm
+        create "<u>res : Reservation</u>" as res
+        rm -> res : new(guest, room, in, out, rate)
+        deactivate rm
 rm -> ds : saveOrUndo(undo)
 activate ds
 ds -> ds : saveAll()
@@ -78,11 +82,12 @@ activate ds
 deactivate ds
 ds --> rm
 deactivate ds
-  rm --> ui : Reservation
-  ui --> user : "Reservation confirmed", showReservation()
-end
-deactivate rm
-end
+        rm --> ui : Reservation
+        ui --> user : "Reservation successful.", "Reservation ID: ..."
+      end
+      deactivate rm
+    end
+  end
 end
 deactivate ui
 @enduml

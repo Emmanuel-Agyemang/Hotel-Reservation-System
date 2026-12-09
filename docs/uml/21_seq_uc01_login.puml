@@ -22,7 +22,7 @@ activate auth
 deactivate auth
 alt credentials are valid
   auth --> ui : UserAccount
-  ui --> user : "Logged in as ROLE"
+  ui --> user : "Login successful", "Role: ROLE"
 else unknown email or wrong password
   auth --> ui : ValidationException("Invalid credentials")
   ui --> user : "Error: Invalid credentials"

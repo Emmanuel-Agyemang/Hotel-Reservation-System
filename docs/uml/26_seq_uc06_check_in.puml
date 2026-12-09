@@ -23,8 +23,11 @@ ui -> rm : getReservation(id, user)
 activate rm
 rm --> ui : Reservation
 deactivate rm
-ui --> user : showReservation(), "Confirm check-in?"
-user -> ui : confirm("y")
+ui -> ui : displayReservation(reservation)
+activate ui
+deactivate ui
+ui --> user : "Confirm check-in? (y/n)"
+user -> ui : "y or n"
 opt user confirms
 ui -> rm : checkIn(id, user)
 activate rm
@@ -59,7 +62,7 @@ deactivate ds
 ds --> rm
 deactivate ds
   rm --> ui
-  ui --> user : "Check-in confirmed"
+  ui --> user : "Guest checked in successfully."
 end
 deactivate rm
 end

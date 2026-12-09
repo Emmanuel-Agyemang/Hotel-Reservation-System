@@ -17,7 +17,12 @@ participant "<u>store : FileDataStore</u>" as ds
 
 user -> ui : manageRooms()
 activate ui
-ui --> user : room list and menu; user chooses Add Room and enters number, type, price, capacity
+ui --> user : "Room Management" menu
+user -> ui : "2" (Add Room)
+ui -> ui : addRoom()
+activate ui
+deactivate ui
+ui --> user : prompts for number, type, price and capacity
 create "<u>room : Room</u>" as room
 ui -> room : new(number, type, price, capacity)
 alt number, price or capacity invalid
@@ -46,7 +51,7 @@ deactivate ds
 ds --> rooms
 deactivate ds
     rooms --> ui
-    ui --> user : "Room added"
+    ui --> user : "Room added successfully."
   end
   deactivate rooms
 end

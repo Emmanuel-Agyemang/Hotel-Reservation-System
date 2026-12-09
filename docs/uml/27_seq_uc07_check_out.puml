@@ -19,6 +19,13 @@ participant "<u>store : FileDataStore</u>" as ds
 
 user -> ui : checkOutGuest()
 activate ui
+ui -> rm : getReservation(id, user)
+activate rm
+rm --> ui : Reservation
+deactivate rm
+ui -> ui : displayReservation(reservation)
+activate ui
+deactivate ui
 ui -> rm : getFinalBill(id, user)
 activate rm
 rm -> v : requireRole(store, user, STAFF)
@@ -38,9 +45,9 @@ res --> rm : total
 deactivate res
   rm --> ui : total
   deactivate rm
-  ui --> user : "Final bill: $...", "Confirm payment received?"
-  user -> ui : confirm(answer)
-  alt payment confirmed
+  ui --> user : "Final bill: $...", "Confirm check-out? (y/n)"
+  user -> ui : "y or n"
+  alt user confirms
     ui -> rm : checkOut(id, user)
     activate rm
     rm -> v : requireRole(store, user, STAFF)
@@ -67,9 +74,9 @@ ds --> rm
 deactivate ds
     rm --> ui
     deactivate rm
-    ui --> user : "Check-out confirmed"
-  else payment not confirmed
-    ui --> user : "Guest remains checked in"
+    ui --> user : "Guest checked out successfully."
+  else user declines
+    ui --> user : "Check-out aborted."
   end
 end
 deactivate ui

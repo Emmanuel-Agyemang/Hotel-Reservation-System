@@ -13,12 +13,16 @@ actor "Staff" as user
 participant "<u>ui : MenuUI</u>" as ui
 participant "<u>guests : GuestManager</u>" as gm
 participant "<u>v : Validator</u>" as v
+participant "<u>ids : IdGenerator</u>" as ids
 participant "<u>existing : Guest</u>" as existing
 participant "<u>store : FileDataStore</u>" as ds
 
 user -> ui : manageGuests()
 activate ui
 alt Search Guests
+  ui -> ui : searchGuests()
+activate ui
+deactivate ui
   ui -> gm : searchGuests(query, user)
   activate gm
   gm -> v : requireRole(store, user, STAFF)
@@ -27,11 +31,23 @@ v --> gm
 deactivate v
   gm --> ui : List<Guest>
   deactivate gm
-  ui --> user : showGuest() for each match
+  loop for each guest found
+    ui -> ui : displayGuest(guest)
+activate ui
+deactivate ui
+  end
 else Add Guest
   ui -> ui : addGuest()
 activate ui
 deactivate ui
+  ui -> ids : newId("G")
+activate ids
+ids --> ui : guestId
+deactivate ids
+  ui -> gm : findGuest(guestId)
+activate gm
+gm --> ui : null if the ID is unused
+deactivate gm
   create "<u>g : Guest</u>" as g
   ui -> g : new(guestId, name, email, phone)
   ui -> gm : saveGuest(g, true, user)
@@ -56,7 +72,7 @@ deactivate ds
 ds --> gm
 deactivate ds
     gm --> ui
-    ui --> user : "Guest saved"
+    ui --> user : "Guest added successfully.", "Guest ID: ..."
   end
   deactivate gm
 else Edit Guest
@@ -68,8 +84,11 @@ activate gm
 gm --> ui : existing guest
 deactivate gm
   alt guest not found
-    ui --> user : "Error: Guest not found"
+    ui --> user : "Guest not found."
   else guest exists
+  ui -> ui : displayGuest(existing)
+activate ui
+deactivate ui
   create "<u>updated : Guest</u>" as upd
   ui -> upd : new(id, name, email, phone)
   ui -> gm : saveGuest(updated, false, user)
@@ -98,7 +117,7 @@ deactivate ds
 ds --> gm
 deactivate ds
     gm --> ui
-    ui --> user : "Guest updated"
+    ui --> user : "Guest updated successfully."
   end
   deactivate gm
   end

@@ -15,7 +15,7 @@ participant "<u>auth : AuthenticationManager</u>" as auth
 participant "<u>v : Validator</u>" as v
 participant "<u>store : FileDataStore</u>" as ds
 
-user -> ui : register()
+user -> ui : registerGuest()
 activate ui
 ui -> auth : register(name, email, phone, password)
 activate auth
@@ -42,7 +42,7 @@ deactivate ds
 ds --> auth
 deactivate ds
   auth --> ui
-  ui --> user : "Account created"
+  ui --> user : "Registration successful. You may now log in."
 end
 deactivate auth
 deactivate ui

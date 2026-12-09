@@ -18,7 +18,23 @@ participant "<u>store : FileDataStore</u>" as ds
 
 user -> ui : manageRooms()
 activate ui
-ui --> user : user chooses Edit Room and enters number, type, price, capacity
+ui --> user : "Room Management" menu
+user -> ui : "3" (Edit Room)
+ui -> ui : editRoom()
+activate ui
+deactivate ui
+ui --> user : prompts for the room number
+ui -> rooms : findRoom(number)
+activate rooms
+rooms --> ui : existing room or null
+deactivate rooms
+alt room is null or retired
+  ui --> user : "Room not found."
+else room exists
+ui -> ui : displayRoom(existing)
+activate ui
+deactivate ui
+ui --> user : prompts for new type, price and capacity (blank keeps the old value)
 create "<u>edited : Room</u>" as edited
 ui -> edited : new(number, type, price, capacity)
 alt number, price or capacity invalid
@@ -54,9 +70,10 @@ deactivate ds
 ds --> rooms
 deactivate ds
     rooms --> ui
-    ui --> user : "Room updated"
+    ui --> user : "Room updated successfully."
   end
   deactivate rooms
+end
 end
 deactivate ui
 @enduml

@@ -38,7 +38,12 @@ else valid
     deactivate res
   end
   rm --> ui : List<Reservation>
-  ui --> user : showReservation() for each, or "No reservations found"
+  loop for each reservation
+    ui -> ui : displayReservation(reservation)
+activate ui
+deactivate ui
+  end
+  ui --> user : "No reservations found." when the list is empty
 end
 deactivate rm
 deactivate ui
