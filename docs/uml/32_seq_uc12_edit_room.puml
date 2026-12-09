@@ -21,8 +21,12 @@ activate ui
 ui --> user : user chooses Edit Room and enters number, type, price, capacity
 create "<u>edited : Room</u>" as edited
 ui -> edited : new(number, type, price, capacity)
-ui -> rooms : editRoom(edited, user)
-activate rooms
+alt number, price or capacity invalid
+  edited --> ui : IllegalArgumentException
+  ui --> user : "Error: ..."
+else room object created
+  ui -> rooms : editRoom(edited, user)
+  activate rooms
 rooms -> v : requireRole(store, user, ADMINISTRATOR)
 activate v
 v --> rooms
@@ -34,11 +38,11 @@ deactivate v
 rooms -> rooms : requireRoom(number)
 activate rooms
 deactivate rooms
-alt role invalid, details invalid or room not found
-  rooms --> ui : ValidationException
-  ui --> user : "Error: ..."
-else valid
-  rooms -> room : updateDetails(type, price, capacity)
+  alt role invalid or room not found
+    rooms --> ui : ValidationException
+    ui --> user : "Error: ..."
+  else valid
+    rooms -> room : updateDetails(type, price, capacity)
 activate room
 room --> rooms
 deactivate room
@@ -49,9 +53,10 @@ activate ds
 deactivate ds
 ds --> rooms
 deactivate ds
-  rooms --> ui
-  ui --> user : "Room updated"
+    rooms --> ui
+    ui --> user : "Room updated"
+  end
+  deactivate rooms
 end
-deactivate rooms
 deactivate ui
 @enduml

@@ -20,8 +20,12 @@ activate ui
 ui --> user : room list and menu; user chooses Add Room and enters number, type, price, capacity
 create "<u>room : Room</u>" as room
 ui -> room : new(number, type, price, capacity)
-ui -> rooms : addRoom(room, user)
-activate rooms
+alt number, price or capacity invalid
+  room --> ui : IllegalArgumentException
+  ui --> user : "Error: ..."
+else room object created
+  ui -> rooms : addRoom(room, user)
+  activate rooms
 rooms -> v : requireRole(store, user, ADMINISTRATOR)
 activate v
 v --> rooms
@@ -30,10 +34,10 @@ rooms -> v : validateRoom(room)
 activate v
 v --> rooms
 deactivate v
-alt role, details or room number invalid
-  rooms --> ui : ValidationException
-  ui --> user : "Error: ..."
-else valid and number unused
+  alt role invalid or room number already used
+    rooms --> ui : ValidationException
+    ui --> user : "Error: ..."
+  else valid and number unused
 rooms -> ds : saveOrUndo(undo)
 activate ds
 ds -> ds : saveAll()
@@ -41,9 +45,10 @@ activate ds
 deactivate ds
 ds --> rooms
 deactivate ds
-  rooms --> ui
-  ui --> user : "Room added"
+    rooms --> ui
+    ui --> user : "Room added"
+  end
+  deactivate rooms
 end
-deactivate rooms
 deactivate ui
 @enduml
