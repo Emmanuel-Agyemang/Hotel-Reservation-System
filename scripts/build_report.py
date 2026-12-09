@@ -280,7 +280,7 @@ def build(pages, toc=None):
      ("UC-04 Make Reservation", "Optional step offered from the search results. The user selects a room and sees the total price (nights multiplied by the nightly rate). After the user confirms, the system saves the reservation and shows its reservation ID. A guest books only for themselves; staff choose the guest.", "«extend» UC-03", "Guest, Staff"),
      ("UC-05 Cancel Reservation", "The user enters a reservation ID, reviews the reservation and confirms. Only confirmed reservations can be cancelled, and guests can cancel only their own. The cancelled reservation no longer blocks the room, so the room can be booked again for those dates, and the reservation stays in the history as cancelled.", "None", "Guest, Staff, Administrator"),
      ("UC-06 Check In Guest", "When a guest arrives, staff open the reservation and confirm. Check-in is allowed only on the arrival day, for a confirmed reservation, and when the room is empty. The reservation becomes checked in and the room occupied.", "None", "Staff"),
-     ("UC-07 Check Out Guest", "When a guest leaves, staff enter the reservation ID and the system shows the final bill. After staff confirm that payment was received, the reservation is checked out and the room becomes available.", "None", "Staff"),
+     ("UC-07 Check Out Guest", "When a guest leaves, staff enter the reservation ID and the system shows the final bill. After staff confirm the check-out, the reservation is checked out and the room becomes available.", "None", "Staff"),
      ("UC-08 View Reservation History", "A guest sees their own reservations. Staff and administrators can filter by guest, room and date range. Each entry shows the ID, guest, room, dates, status and total.", "None", "Guest, Staff, Administrator"),
      ("UC-09 Manage Guest Information", "Staff search for guests and add or edit guest records (name, email, phone). The email must be valid and unique.", "None", "Staff"),
      ("UC-10 Manage Rooms (abstract)", "General goal: the administrator maintains the hotel's room inventory. It is performed through UC-11 to UC-14.", "Specialized by UC-11 to UC-14", "Administrator"),
@@ -340,7 +340,7 @@ def build(pages, toc=None):
      ("24_seq_uc04_make_reservation.png", "UC-04 Make Reservation", "After a search, the user selects a room and confirms the quoted total. The reservation is created with the current nightly rate and saved."),
      ("25_seq_uc05_cancel.png", "UC-05 Cancel Reservation", "The manager checks the caller's role and ownership, then moves the reservation to the cancelled state and saves it."),
      ("26_seq_uc06_check_in.png", "UC-06 Check In Guest", "Staff check a guest in on the arrival day. The reservation becomes checked in and the room occupied."),
-     ("27_seq_uc07_check_out.png", "UC-07 Check Out Guest", "The final bill is calculated and shown. After payment is confirmed, the reservation is checked out and the room is released."),
+     ("27_seq_uc07_check_out.png", "UC-07 Check Out Guest", "The final bill is calculated and shown. After staff confirm the check-out, the reservation is checked out and the room is released."),
      ("28_seq_uc08_history.png", "UC-08 View Reservation History", "Guests see only their own reservations; staff and administrators may filter by guest, room and dates."),
      ("29_seq_uc09_guest_information.png", "UC-09 Manage Guest Information", "Staff search for a guest and add or edit the guest record. Email addresses must be valid and unique."),
      ("31_seq_uc11_add_room.png", "UC-11 Add Room", "The administrator enters the room details. The Room constructor rejects a bad number, price or capacity, and the manager rejects a repeated room number."),
@@ -494,7 +494,7 @@ def build(pages, toc=None):
 
     # ------------------------------------------------------------ 7 run
     H(2, "3.6  Building and running")
-    para("A JDK 17 or newer is required. From the project folder, sh scripts/build.sh compiles the program, java -cp out hotel.Main starts it, and sh scripts/run_tests.sh runs the tests.")
+    para("A JDK 17 or newer is required, and Python 3 is needed to run the command-line smoke test in the test script. From the project folder, sh scripts/build.sh compiles the program, java -cp out hotel.Main starts it, and sh scripts/run_tests.sh runs the tests.")
     para("On the first start the program asks for an administrator account and a staff account. Guests register from the main menu. The data is stored in data/hotel.bin.")
 
     # ------------------------------------------------------------ 4 conclusion
